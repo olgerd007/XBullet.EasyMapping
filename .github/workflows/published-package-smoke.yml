@@ -1,0 +1,32 @@
+name: Published NuGet smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published XBullet.EasyMapping version to download from nuget.org
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Smoke test published package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Download and run published consumer
+        env:
+          PACKAGE_VERSION: ${{ inputs.version }}
+        run: ./tools/Test-PublishedPackage.ps1 -Version $env:PACKAGE_VERSION

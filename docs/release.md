@@ -1,8 +1,7 @@
 # Releases and versioning
 
-This document describes the release procedure for **1.5.0**, dated 2026-11-05.
-The release adds opt-in reference assignment and null-safe member mapping, plus
-null propagation through legacy nested source references.
+This document describes the release procedure for **1.6.0**. The release adds
+queryable projections and opt-in reuse of mutable collections during updates.
 NuGet publication is complete only when the publishing workflow succeeds. The
 existing release tags and published package versions remain immutable. A `v<version>` tag and
 GitHub Release identify the tested source commit; NuGet publication completes after approval of
@@ -12,8 +11,8 @@ the `nuget` deployment.
 
 | Package | Version | Purpose |
 | --- | --- | --- |
-| XBullet.EasyMapping | 1.5.0 | Compiler generator, reference assignment, null-safe member mapping, legacy nested null propagation, explicit helpers/values, model approvals, and MSBuild integration |
-| XBullet.EasyMapping.Abstractions | 1.5.0 | Mapping declaration attributes, reference assignment and null-safe member options, helper bindings, explicit values, and coverage options |
+| XBullet.EasyMapping | 1.6.0 | Mapping and projection generator, collection updates, model approvals, and MSBuild integration |
+| XBullet.EasyMapping.Abstractions | 1.6.0 | Mapping declarations and options, including collection reuse and null collection handling |
 
 Both packages target .NET Standard 2.0 and use the [MIT license](../LICENSE).
 The generator is built against Roslyn 4.8; compiler scenarios use C# 12. Samples,
@@ -29,8 +28,9 @@ the exact identities/versions, matching attributes dependency, author, MIT licen
 README, repository URL/source commit, and required generator integration files.
 Compiler DLLs and compiler package dependencies must not enter the runtime contract.
 
-The analyzer release baseline is recorded under `AnalyzerReleases.Shipped.md` for
-1.1.0. New diagnostic IDs after this release belong in `AnalyzerReleases.Unshipped.md`.
+Released diagnostics are recorded in `AnalyzerReleases.Shipped.md`, including
+EMAP012 in 1.6.0. New diagnostics belong in `AnalyzerReleases.Unshipped.md`
+until their release.
 
 Both packages share one manually maintained Semantic Version in `Directory.Build.props`:
 
@@ -55,7 +55,7 @@ The attributes project uses `PublicAPI.Shipped.txt` for the published API and
 `PublicAPI.Unshipped.txt` for intentional additions. Review API changes explicitly;
 move approved additions to the shipped file when releasing them. The public API
 analyzer is private build tooling and is not a consumer dependency. The NuGet package
-validator compares the attributes package with published **1.4.1** for binary
+validator compares the attributes package with published **1.5.0** for binary
 compatibility. Update the baseline to the latest stable version after publication.
 It does not validate the analyzer-only generator's behavior: compiler, diagnostic,
 generated-code, incremental, model-approval, and packed-consumer tests cover that.
@@ -67,10 +67,7 @@ measurements were 96.99% lines / 85.26% branches and 100% respectively. Generate
 consumer mappings and comparison libraries are outside these production-package
 coverage totals. Coverage is a regression gate alongside semantic tests.
 
-Local Windows Release validation for the 1.5.0 candidate passed 616 generator tests
-and 94 comparison tests. Generator coverage measured 99.72% lines / 96.87% branches;
-attributes coverage remained 100% lines / branches. The final release commit must
-also pass GitHub Actions validation on Windows and Ubuntu.
+The final release commit must pass GitHub Actions validation on Windows and Ubuntu.
 
 ## Local validation
 
@@ -82,6 +79,7 @@ dotnet restore tests/Diagnostics/Mapperly.UnmappedTarget/Mapperly.UnmappedTarget
 dotnet restore tests/Diagnostics/Facet.InvalidInclude/Facet.InvalidInclude.csproj --locked-mode
 dotnet build XBullet.EasyMapping.slnx --no-restore --configuration Release --verbosity minimal -m:1
 dotnet test tests/MappingComparison.Tests/MappingComparison.Tests.csproj --no-restore --no-build --configuration Release --verbosity minimal
+dotnet test tests/XBullet.EasyMapping.Projection.Tests/XBullet.EasyMapping.Projection.Tests.csproj --no-restore --no-build --configuration Release --verbosity minimal
 # Use a fresh results directory for every coverage run; the gate rejects stale/duplicate reports.
 $results = "artifacts/test-results/coverage-$([guid]::NewGuid().ToString('N'))"
 dotnet test tests/XBullet.EasyMapping.Generator.Tests/XBullet.EasyMapping.Generator.Tests.csproj --no-restore --no-build --configuration Release --verbosity minimal --collect "XPlat Code Coverage" --settings tools/coverage.runsettings --results-directory $results
@@ -104,9 +102,31 @@ Each command must succeed. The two intentionally invalid fixture builds are chec
 by `Test-GeneratorDiagnostics.ps1`, which accepts only their expected error IDs and
 messages. Review changed snapshots; validation never approves model changes.
 
-Packages are written to `artifacts/packages/1.5.0/`. The pack script verifies their
+Packages are written to `artifacts/packages/1.6.0/`. The pack script verifies their
 contents before restoring and executing a fresh consumer, then tests the received/
 approved workflow. It never publishes anything.
+
+## Optional published NuGet smoke test
+
+After a version is published and indexed on nuget.org, run:
+
+```powershell
+./tools/Test-PublishedPackage.ps1 -Version 1.6.0
+```
+
+The [published consumer](../tests/PublishedPackageSmoke/PublishedPackageSmoke.csproj)
+uses an exact package version downloaded from nuget.org into a fresh package cache.
+Each run builds an isolated copy under `artifacts/published-package-smoke/` without
+repository build settings or project references. It checks scalar mapping, property
+renaming, collection copying, null-source handling, and runtime references using
+established APIs rather than unreleased features.
+
+This is an optional smoke test, outside the solution and required validation/release
+gates. The [Published NuGet smoke test workflow](../.github/workflows/published-package-smoke.yml)
+can also be dispatched manually with the published version. It does not run on
+pushes, pull requests, or publication. Failures remain visible when invoked; a
+missing version or feed outage fails the smoke test. Use the local package tests
+above to validate unpublished changes.
 
 ## CI and release gates
 
@@ -134,7 +154,7 @@ Before publishing:
 4. Confirm ownership of both NuGet package IDs and configure a publishing identity
    with permission to publish them. Never store API keys in source control.
 5. Change the changelog's `Unreleased` label to the actual release date, commit it,
-   and rerun CI before creating the `v1.5.0` tag on the final release commit.
+   and rerun CI before creating the `v1.6.0` tag on the final release commit.
 6. Publish the GitHub Release for the tag, then review and approve the `nuget`
    deployment. The publishing workflow uploads the attributes package first,
    then the generator, and attaches the same verified packages to the release.
@@ -191,7 +211,7 @@ initial 1.1.0 release, whose first run pushed both packages before timing out.
 For a local dry run, download the validated CI packages and run:
 
 ```powershell
-./tools/Publish-Packages.ps1 -PackageDirectory <downloaded-package-directory> -Version 1.5.0 -Commit <full-tagged-commit-sha> -WhatIf
+./tools/Publish-Packages.ps1 -PackageDirectory <downloaded-package-directory> -Version 1.6.0 -Commit <full-tagged-commit-sha> -WhatIf
 ```
 
 The dry run validates the packages and reports the two planned pushes. It requests

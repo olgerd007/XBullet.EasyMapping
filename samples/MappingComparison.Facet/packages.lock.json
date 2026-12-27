@@ -4,17 +4,17 @@
     "net10.0": {
       "Facet": {
         "type": "Direct",
-        "requested": "[6.6.15, )",
-        "resolved": "6.6.15",
-        "contentHash": "4AbipW5TJtvlyV1CjCup/UQYNxbD/DGpQ6Ew62z7q2KjJIZyHVxZuyNpLgaVEwfeUXyOwHIX8Z9kA1tp2xg+AA==",
+        "requested": "[6.8.0, )",
+        "resolved": "6.8.0",
+        "contentHash": "qll37x3ZaJxpWVA52DiOrypE//BUyq6I7HZCgm76Ryxx1+bmu/11ZCmyOL1pecnH2gkWFDkvKo7//qvbQWMrDA==",
         "dependencies": {
-          "Facet.Attributes": "6.6.15"
+          "Facet.Attributes": "6.8.0"
         }
       },
       "Facet.Attributes": {
         "type": "Transitive",
-        "resolved": "6.6.15",
-        "contentHash": "Q7n16O1ylE/U09uDMNgXjyClhMFBq8tj3bJwLdnSTf0gra9hoO+s/iXv5gVy7UFpm8/O4gd5vBS2s1/Q36164g=="
+        "resolved": "6.8.0",
+        "contentHash": "uXslWyHH2FRhI0IrYofly5wXcJY0GR2PKZjRYgkCR7xqcrEHZkIFkAjGA3OqDkv4IUL768rUrkK45X8udNAm3Q=="
       },
       "mappingcomparison.contracts": {
         "type": "Project"

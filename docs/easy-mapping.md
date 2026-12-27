@@ -2,7 +2,8 @@
 
 EasyMapping generates C# implementations of typed partial methods during compilation.
 It owns its generator and does not delegate to AutoMapper, Mapperly, or Facet. The
-initial implementation focuses on DTO transformations; EF projections are deferred.
+library supports DTO transformations. Version 1.6.0 adds queryable projections
+for ORM queries, subject to the provider limits below.
 
 Published packages are available from [NuGet](https://www.nuget.org/packages/XBullet.EasyMapping).
 EasyMapping is not an API-compatible replacement for every AutoMapper feature.
@@ -82,8 +83,9 @@ the attributes assembly in that case.
 - Nullable properties map to nullable targets. Nullable-to-non-nullable member
   mappings require a handwritten converter that explicitly handles null, unless
   `NullSafeMemberMapping = true` is enabled (see below).
-- Null collections stay null. Supported collections always get a new container.
+- Null collections stay null. Supported collections get a new container by default.
   With `NullSafeMemberMapping = true`, null collections become empty instead.
+  Updates can opt into reusing mutable target containers with `ReuseTargetCollections`.
   Collection interfaces are materialized eagerly as lists, not lazy sequences.
 - Strings and identical value types copy by assignment. Implicit numeric widening
   is supported. Other conversions require a declared mapping or handwritten method.
@@ -96,7 +98,117 @@ Supported collection targets are one-dimensional arrays, `List<T>`, `IList<T>`,
 `ICollection<T>`, `IReadOnlyList<T>`, `IReadOnlyCollection<T>`, and `IEnumerable<T>`.
 Sources can be one-dimensional arrays or generic enumerables. Element mappings use
 the same null/conversion rules. Dictionaries as destinations, multidimensional
-arrays, and queryable projections are outside this version's supported surface.
+arrays, and queryable-valued object members are outside the supported surface.
+
+## Queryable projections
+
+Available from version 1.6.0. Declare a typed query mapping to project
+database rows directly into DTOs without first loading entity graphs:
+
+```csharp
+[Mapper]
+public static partial class OrderMappings
+{
+    [MapProperty("Customer.Name", nameof(OrderDto.CustomerName))]
+    public static partial OrderDto ToDto(Order source);
+
+    public static partial IQueryable<OrderDto> ProjectToOrderDto(
+        this IQueryable<Order> source);
+
+    private static partial CustomerDto? ToCustomerDto(Customer? source);
+
+    [MapProperty("Product.Name", nameof(OrderItemDto.ProductName))]
+    private static partial OrderItemDto ToItemDto(OrderItem source);
+}
+```
+
+The example assumes the corresponding entity/DTO models, with mapped `Customer`
+and `Items` properties. Add `using System.Linq;` and `using XBullet.EasyMapping;`.
+The query method reuses the unique generated object mapping for its source/target
+pair when it has no EasyMapping configuration attributes of its own. Multiple
+object mappings require explicit configuration on the query method; configuration
+is not merged. A query-only mapper can instead put its attributes directly on the
+query declaration and declare nested object or query mappings as needed.
+
+```csharp
+var orders = await db.Orders
+    .AsNoTracking()
+    .Where(order => order.Id > minimumId)
+    .OrderBy(order => order.Id)
+    .Take(pageSize)
+    .ProjectToOrderDto()
+    .ToListAsync(cancellationToken);
+```
+
+The generated implementation calls `Queryable.Select` with an expression lambda.
+It preserves deferred execution and the original query provider. Navigation paths
+and generated child mappings are expanded into member access, DTO construction,
+and nested collection `Select` operations. EF can fetch mapped navigation data
+without `Include`/`ThenInclude`. The generator does not infer relationships or
+automatically include every navigation; the provider interprets the mapped paths.
+No EF package or runtime reflection is required by the mapper itself.
+
+Supported operations include property matching/renaming, nested source and target
+paths, ignores, strict coverage, scalar constants, implicit numeric widening,
+public constructors, required/init properties, nullable members, generated nested
+mappings, and supported collection containers. `NullSafeMemberMapping` also applies
+to projection members. Model approvals describe the query element models.
+
+### EF navigation behavior
+
+SQLite integration tests verify optional references, required references, nested
+collections, query filters, tracking settings, and synchronous/asynchronous
+execution without explicit includes. Pure DTO results do not materialize or track
+entities, including when the query uses EF's default tracking behavior. Projected
+values come from the database, not unsaved changes on already tracked entities.
+
+- Missing optional references produce null DTO children; collections with no
+  related rows produce empty lists. `NullSafeMemberMapping` also guards collections
+  accessed through missing optional references.
+- Keep collection navigations initialized and non-nullable, for example
+  `public List<OrderItem> Items { get; set; } = [];`. Projections honor these
+  collection contracts, including with `NullSafeMemberMapping`; they do not add a
+  redundant collection-null test that could make EF materialize child entities.
+  Nullable collection sources retain null guards and require provider-specific
+  SQL inspection. Object mapping's null-safe collection behavior is unchanged.
+- `Include`/`ThenInclude` are unnecessary for mapped paths. A filtered `Include`
+  does not restrict a collection constructed by the projection. If a DTO needs
+  filtered children, use an explicit handwritten `Select` with that child predicate;
+  this version does not expose custom collection projection expressions.
+- Global query filters still apply. A filtered optional customer becomes a null
+  child while preserving its order. A filtered required product can remove the
+  corresponding item from the projected collection. `IgnoreQueryFilters` retains
+  its normal EF behavior.
+- `AsSingleQuery` and `AsSplitQuery` remain provider-controlled. The two-level
+  collection fixture executes one command in single mode and three in split mode,
+  with identical results and no entity materialization. Do not assume projection
+  always means one SQL command; split queries are distinct from N+1 queries.
+
+Restrictions:
+
+- Query declarations take one non-nullable `IQueryable<TSource>` and return a
+  non-nullable `IQueryable<TTarget>` with non-nullable DTO element types. Both
+  ordinary and extension methods are supported; instance query methods are also
+  supported. Method names are user-defined, such as `ProjectToOrderDto`.
+- AutoMapper's generic `.ProjectTo<TDto>()` dispatch API is not provided.
+- Arbitrary handwritten helpers, generated-value helpers, array/type constants,
+  reference assignment, recursive mappings, and existing-target updates cannot
+  be emitted into projections. Unsupported operations produce EMAP012 (or an
+  existing signature, coverage, constructor, or recursion diagnostic).
+- Constructor parameters must all be mapped, including optional parameters;
+  unmatched optional arguments are not omitted in expression trees.
+- `AllowReferenceAssignment` does not enable entity references in projections.
+  Collection-reuse options apply only to object updates.
+- Expression compatibility does not guarantee provider translation. Only the
+  SQLite provider is currently covered by relational tests. Verify SQL and query
+  execution on your production provider, especially for nested collections and
+  conversions. EF can evaluate unsupported code in the final projection on the
+  client; successful enumeration alone does not prove server-side computation.
+
+Keep database access and execution in the consuming application's persistence
+layer. Apply entity filters, ordering, and pagination before projection. Pass
+cancellation to EF's async execution methods; projection construction is synchronous
+and does not execute queries. A null query argument throws immediately.
 
 ## Strict coverage of both models
 
@@ -484,7 +596,8 @@ existing strict conversion behavior. Declared mappings and converters (including
 `MapProperty.Use`) still take precedence. Nullable-to-non-nullable conversions
 still require explicit null handling, and different reference types still need a
 mapping. Supported collection containers are always copied; with this option,
-same-type reference elements can share instances. `IQueryable` remains unsupported.
+same-type reference elements can share instances. Queryable-valued object members
+remain unsupported; use a separate [query projection](#queryable-projections).
 
 Handwritten methods can provide additional conversions, including nullable input
 handling or formatting. They must have one input and a return value with compatible
@@ -690,7 +803,55 @@ public static partial void Update(ProfileUpdate source, EditableProfile target);
 Both root arguments are required. Writable target properties are assigned, including
 explicit null values; ignored values remain unchanged. Init-only members cannot be
 assigned by updates. Update targets must be reference types. Collection containers
-are copied and replaced, so previous list references are not preserved.
+are copied and replaced by default, so previous list references are not preserved.
+
+### Reuse collections during updates
+
+Enable `ReuseTargetCollections` to clear and refill existing mutable collections:
+
+```csharp
+[Mapper(ReuseTargetCollections = true)]
+public static partial class ProfileMappings
+{
+    [MapIgnoreTarget(nameof(EditableProfile.Id))]
+    [MapIgnoreTarget(nameof(EditableProfile.ServerNote))]
+    public static partial void Update(ProfileUpdate source, EditableProfile target);
+}
+```
+
+Call `ProfileMappings.Update(source, existingTarget)`. The root target keeps its
+identity. Scalars are overwritten, including zero, false, and mapped null references;
+ignored properties retain their values. Existing nullability and conversion checks
+still apply to scalar members.
+
+For collections on this update, including dot-separated nested target paths:
+
+- `List<T>`, `IList<T>`, and `ICollection<T>` properties with public getters reuse
+  existing instances when `ICollection<T>.IsReadOnly` is false. Their old contents
+  are cleared and replaced with mapped elements. Items are not matched by ID.
+- Null source collections become empty. A missing destination collection is
+  created and assigned through its public, non-init setter. This also applies to
+  collections on child objects created by a nested target update.
+- `AllowNullCollections = true` on the same `[Mapper]` assigns null to writable
+  collection properties when the mapped collection is null. This setting takes
+  precedence over the outer collection fallback of `NullSafeMemberMapping`;
+  element conversions still use that option. Null-aware converters remain supported.
+- Properties with only a getter, a private setter, or an init-only setter can
+  reuse their existing mutable containers. They cannot be assigned null, so null
+  sources clear them even with `AllowNullCollections = true`. A missing or read-only
+  runtime container throws `InvalidOperationException` identifying the property.
+- Arrays, `IEnumerable<T>`, `IReadOnlyList<T>`, and `IReadOnlyCollection<T>` use
+  replacement through a writable setter. Read-only runtime instances behind a
+  writable `IList<T>` or `ICollection<T>` are also replaced.
+
+Mapping and buffering finish before a reused collection is cleared. This protects
+sources that alias the destination, including handwritten collection converters.
+Existing element mappings and explicitly selected helpers still apply.
+
+Both settings default to false. `AllowNullCollections` only applies to updates with
+`ReuseTargetCollections` enabled. Creation methods retain their existing collection
+copying and null behavior. These options reproduce the scalar and collection update
+policy described here; they do not provide general AutoMapper API compatibility.
 
 This is replacement-style DTO mapping. It does not distinguish omitted fields from
 explicit null and does not enforce aggregate business rules or PATCH semantics.
@@ -712,6 +873,7 @@ All mapping diagnostics are errors and identify the declaration to fix:
 | EMAP009 | Unsupported member, such as target fields/indexers, unwritable properties, or strict-mode source fields/indexers |
 | EMAP010 | Source property is neither mapped nor explicitly ignored under `Both` |
 | EMAP011 | Required model-shape approval is missing, changed, duplicated, or unreadable |
+| EMAP012 | Query projection uses an unsupported helper, conversion, or ambiguous configuration |
 
 No partial mapper implementation is emitted when its mapping plan has errors. The
 compiler may additionally report that the declared partial methods lack implementations.

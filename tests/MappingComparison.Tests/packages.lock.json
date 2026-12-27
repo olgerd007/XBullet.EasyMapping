@@ -4,12 +4,12 @@
     "net10.0": {
       "Microsoft.NET.Test.Sdk": {
         "type": "Direct",
-        "requested": "[18.5.1, )",
-        "resolved": "18.5.1",
-        "contentHash": "SfqVaLiIqAbRWuPg5BP4QFwBIirQj/YIL8Dhxl6zntBKbXp0cQykoV480SmwG+yRMiWptxEI6NbHQuGSZ8b97w==",
+        "requested": "[18.13.0, )",
+        "resolved": "18.13.0",
+        "contentHash": "YuUKyZeUpli+YIYAHEEp4G4LzAAL5YtiQtIk6ZugaGIq0T1VHC/kMlu/gCsP3+bIPR9nGy9tRCyLrcx3BhR/hQ==",
         "dependencies": {
-          "Microsoft.CodeCoverage": "18.5.1",
-          "Microsoft.TestPlatform.TestHost": "18.5.1"
+          "Microsoft.CodeCoverage": "18.13.0",
+          "Microsoft.TestPlatform.TestHost": "18.13.0"
         }
       },
       "xunit": {
@@ -25,9 +25,9 @@
       },
       "xunit.runner.visualstudio": {
         "type": "Direct",
-        "requested": "[3.1.5, )",
-        "resolved": "3.1.5",
-        "contentHash": "tKi7dSTwP4m5m9eXPM2Ime4Kn7xNf4x4zT9sdLO/G4hZVnQCRiMTWoSZqI/pYTVeI27oPPqHBKYI/DjJ9GsYgA=="
+        "requested": "[4.0.2, )",
+        "resolved": "4.0.2",
+        "contentHash": "zRaPcOvd5MTEJlYqRVf4J3zgr2yNL/QDUV13hNJAumjHOwEXvAnSBqSoWTkILdFXbWyQ+VJki7eTWoLJwv5AhQ=="
       },
       "BenchmarkDotNet.Annotations": {
         "type": "Transitive",
@@ -41,8 +41,8 @@
       },
       "Facet.Attributes": {
         "type": "Transitive",
-        "resolved": "6.6.15",
-        "contentHash": "Q7n16O1ylE/U09uDMNgXjyClhMFBq8tj3bJwLdnSTf0gra9hoO+s/iXv5gVy7UFpm8/O4gd5vBS2s1/Q36164g=="
+        "resolved": "6.8.0",
+        "contentHash": "uXslWyHH2FRhI0IrYofly5wXcJY0GR2PKZjRYgkCR7xqcrEHZkIFkAjGA3OqDkv4IUL768rUrkK45X8udNAm3Q=="
       },
       "Gee.External.Capstone": {
         "type": "Transitive",
@@ -69,8 +69,8 @@
       },
       "Microsoft.CodeCoverage": {
         "type": "Transitive",
-        "resolved": "18.5.1",
-        "contentHash": "vMFDR1ZjqzzgKmM0zrPie7Gv9Y+ZppjODB5Quzu9Eq0TlIusUfUCYFPEawO91zQuqwzvdFbJSU7WHNtjStffJQ=="
+        "resolved": "18.13.0",
+        "contentHash": "O8AU4DCcO3P0PTkdW5lmXLwvYhF0Kv9EyDZTmNRxhlZuRUEcZxVlvOIlASW9zSMiQT6UPgsqdKFqo+pcKIMRfg=="
       },
       "Microsoft.Diagnostics.NETCore.Client": {
         "type": "Transitive",
@@ -180,22 +180,16 @@
       },
       "Microsoft.TestPlatform.ObjectModel": {
         "type": "Transitive",
-        "resolved": "18.5.1",
-        "contentHash": "KNZd+M0S0rz5eNAln0pbZX+A/RbokYZCbGKx4fN4CkhtWhkz6nSJDO+9LGYjRE4d0WPVriJ2JnVubkjt3+PpMg=="
+        "resolved": "18.13.0",
+        "contentHash": "frrT68FSqHP+wHDF6AoOflZwmfCstO2psxu6qhvY3K4F5ewvf02OrQ+Yy25kBQGy4SPQ/d24kVOZxy9i/9/NtQ=="
       },
       "Microsoft.TestPlatform.TestHost": {
         "type": "Transitive",
-        "resolved": "18.5.1",
-        "contentHash": "RM+3JNHEoHOCFXzVntUcIiYxzPjzBN0N8wto6HYXi76YyBTZ/3CeRL8U+Pk5zx3AUrOmHxDvKJwGUCdElU9bJg==",
+        "resolved": "18.13.0",
+        "contentHash": "XvZpGSw5K8plUz7/FtT9VBb3BKuIr7bvJDLch7ADaG1wuQD4B309zC1sFulSbfYyYXKG9MLqM9ZgL1ForYorAw==",
         "dependencies": {
-          "Microsoft.TestPlatform.ObjectModel": "18.5.1",
-          "Newtonsoft.Json": "13.0.3"
+          "Microsoft.TestPlatform.ObjectModel": "18.13.0"
         }
-      },
-      "Newtonsoft.Json": {
-        "type": "Transitive",
-        "resolved": "13.0.3",
-        "contentHash": "HrC5BXdl00IP9zeV+0Z848QWPAoCr9P3bDEZguI+gkLcBKAOxix/tLEAAHC+UvDNPv4a2d18lOReHMOagPa+zQ=="
       },
       "Perfolizer": {
         "type": "Transitive",
@@ -271,19 +265,19 @@
       "mappingcomparison.automapper": {
         "type": "Project",
         "dependencies": {
-          "AutoMapper": "[16.2.0, )",
-          "MappingComparison.Contracts": "[1.1.1, )"
+          "AutoMapper": "[17.0.0, )",
+          "MappingComparison.Contracts": "[1.6.0, )"
         }
       },
       "mappingcomparison.benchmarks": {
         "type": "Project",
         "dependencies": {
           "BenchmarkDotNet": "[0.15.8, )",
-          "MappingComparison.AutoMapper": "[1.1.1, )",
-          "MappingComparison.EasyMapping": "[1.1.1, )",
-          "MappingComparison.Facet": "[1.1.1, )",
-          "MappingComparison.Manual": "[1.1.1, )",
-          "MappingComparison.Mapperly": "[1.1.1, )"
+          "MappingComparison.AutoMapper": "[1.6.0, )",
+          "MappingComparison.EasyMapping": "[1.6.0, )",
+          "MappingComparison.Facet": "[1.6.0, )",
+          "MappingComparison.Manual": "[1.6.0, )",
+          "MappingComparison.Mapperly": "[1.6.0, )"
         }
       },
       "mappingcomparison.contracts": {
@@ -292,27 +286,27 @@
       "mappingcomparison.easymapping": {
         "type": "Project",
         "dependencies": {
-          "MappingComparison.Contracts": "[1.1.1, )",
-          "XBullet.EasyMapping.Abstractions": "[1.1.1, )"
+          "MappingComparison.Contracts": "[1.6.0, )",
+          "XBullet.EasyMapping.Abstractions": "[1.6.0, )"
         }
       },
       "mappingcomparison.facet": {
         "type": "Project",
         "dependencies": {
-          "Facet": "[6.6.15, )",
-          "MappingComparison.Contracts": "[1.1.1, )"
+          "Facet": "[6.8.0, )",
+          "MappingComparison.Contracts": "[1.6.0, )"
         }
       },
       "mappingcomparison.manual": {
         "type": "Project",
         "dependencies": {
-          "MappingComparison.Contracts": "[1.1.1, )"
+          "MappingComparison.Contracts": "[1.6.0, )"
         }
       },
       "mappingcomparison.mapperly": {
         "type": "Project",
         "dependencies": {
-          "MappingComparison.Contracts": "[1.1.1, )"
+          "MappingComparison.Contracts": "[1.6.0, )"
         }
       },
       "xbullet.easymapping.abstractions": {
@@ -320,9 +314,9 @@
       },
       "AutoMapper": {
         "type": "CentralTransitive",
-        "requested": "[16.2.0, )",
-        "resolved": "16.2.0",
-        "contentHash": "PE8HgPc5BZJnAFwjvDTE72gWL6YrYib+V7+vxtLXDYz0CH/fFgbVcwLUC9UHk5ALwspZ6Vbmoo6PHvseIk/0ZA==",
+        "requested": "[17.0.0, )",
+        "resolved": "17.0.0",
+        "contentHash": "SQaIR+EKMkvyPqO1siHJXk286tjSSVSpZavFYxhMV4eq9DAL8sXMjNwqEZcu+C1R52aucNEnPkphhtGpGqoTVA==",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "10.0.0",
           "Microsoft.Extensions.Options": "10.0.0",
@@ -349,11 +343,11 @@
       },
       "Facet": {
         "type": "CentralTransitive",
-        "requested": "[6.6.15, )",
-        "resolved": "6.6.15",
-        "contentHash": "4AbipW5TJtvlyV1CjCup/UQYNxbD/DGpQ6Ew62z7q2KjJIZyHVxZuyNpLgaVEwfeUXyOwHIX8Z9kA1tp2xg+AA==",
+        "requested": "[6.8.0, )",
+        "resolved": "6.8.0",
+        "contentHash": "qll37x3ZaJxpWVA52DiOrypE//BUyq6I7HZCgm76Ryxx1+bmu/11ZCmyOL1pecnH2gkWFDkvKo7//qvbQWMrDA==",
         "dependencies": {
-          "Facet.Attributes": "6.6.15"
+          "Facet.Attributes": "6.8.0"
         }
       },
       "Microsoft.CodeAnalysis.CSharp": {

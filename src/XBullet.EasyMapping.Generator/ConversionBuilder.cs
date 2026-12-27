@@ -48,9 +48,16 @@ internal sealed class ConversionBuilder
         return name;
     }
 
-    public string Convert(ITypeSymbol source, ITypeSymbol target, string expression, string member, string? use = null)
+    public string Convert(ITypeSymbol source, ITypeSymbol target, string expression, string member, string? use = null,
+        bool allowNullCollectionSource = false)
     {
-        if (NullSafeMemberMapping && (source.IsReferenceType || SymbolNames.IsNullable(source)))
+        if (allowNullCollectionSource && source.IsReferenceType && !SymbolNames.IsNullable(source) && TryElement(source, out _))
+        {
+            var local = NewName();
+            return $"({expression} is {{ }} {local} ? {Convert(source, target, local, member, use)} : default({SymbolNames.Type(target)}))";
+        }
+
+        if (NullSafeMemberMapping && !allowNullCollectionSource && (source.IsReferenceType || SymbolNames.IsNullable(source)))
         {
             return ConvertNullSafe(source, target, expression, member, use);
         }
@@ -347,7 +354,7 @@ internal sealed class ConversionBuilder
         return false;
     }
 
-    private static bool TryTargetCollection(ITypeSymbol type, out ITypeSymbol element, out bool array)
+    internal static bool TryTargetCollection(ITypeSymbol type, out ITypeSymbol element, out bool array)
     {
         array = type is IArrayTypeSymbol { Rank: 1 };
         if (array)

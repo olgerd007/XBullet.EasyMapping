@@ -1,8 +1,7 @@
 # XBullet.EasyMapping
 
 EasyMapping now includes its own incremental C# source generator for typed DTO
-mappings, alongside the AutoMapper/Mapperly/Facet comparison suite. EF projections
-are deferred.
+mappings, alongside the AutoMapper/Mapperly/Facet comparison suite.
 
 Read the [EasyMapping API and semantics](docs/easy-mapping.md) to use the first
 implementation. The [comparison results](docs/dto-comparison-results.md) and
@@ -21,6 +20,8 @@ Version **1.4.1** fixes null constants for legacy reference targets without
 nullable annotations.
 Version **1.5.0** adds opt-in reference assignment and null-safe member
 mapping, plus null propagation through legacy nested source references.
+Version **1.6.0** adds [queryable projections](docs/easy-mapping.md#queryable-projections)
+and opt-in reuse of mutable collections during updates.
 See the [release guide](docs/release.md),
 [release notes](CHANGELOG.md), and [MIT license](LICENSE).
 
@@ -65,6 +66,12 @@ nullable annotations now propagate null, so existing paths to non-nullable targe
 may require a fallback converter or the null-safe option. See
 [null-safe member mapping](docs/easy-mapping.md#optional-null-safe-member-mapping).
 
+Existing-target updates can opt into `ReuseTargetCollections = true` to clear and
+refill mutable target lists while preserving their identity. Null source collections
+become empty; add `AllowNullCollections = true` to assign null to writable collection
+properties instead. Creation mappings and existing defaults are unchanged. See
+[collection updates](docs/easy-mapping.md#reuse-collections-during-updates).
+
 ## Run
 
 Requires the .NET 10 SDK and PowerShell 7 for the evidence scripts.
@@ -78,6 +85,7 @@ dotnet restore XBullet.EasyMapping.slnx --locked-mode
 dotnet build XBullet.EasyMapping.slnx --no-restore --configuration Release --verbosity minimal -m:1
 dotnet test tests/MappingComparison.Tests/MappingComparison.Tests.csproj --no-restore --no-build --configuration Release --verbosity minimal
 dotnet test tests/XBullet.EasyMapping.Generator.Tests/XBullet.EasyMapping.Generator.Tests.csproj --no-restore --no-build --configuration Release --verbosity minimal
+dotnet test tests/XBullet.EasyMapping.Projection.Tests/XBullet.EasyMapping.Projection.Tests.csproj --no-restore --no-build --configuration Release --verbosity minimal
 dotnet format XBullet.EasyMapping.slnx --no-restore --verify-no-changes --severity info --diagnostics IDE0011 IDE0055 IDE2003
 dotnet format whitespace src/XBullet.EasyMapping.Generator/buildTransitive --folder --verify-no-changes
 dotnet format whitespace tests/Diagnostics --folder --verify-no-changes
@@ -85,7 +93,7 @@ dotnet format whitespace tests/PackageSmoke --folder --verify-no-changes
 ```
 
 The 94 comparison and performance-harness tests cover handwritten mapping,
-AutoMapper 16.2.0, Mapperly 4.3.1, Facet 6.6.15, and our own generator.
+AutoMapper 17.0.0, Mapperly 4.3.1, Facet 6.8.0, and our own generator.
 The compiler, generator, and attribute-contract tests cover
 generated execution, strict coverage, model approval, diagnostics, and incremental
 invalidation. See the [generator coverage audit](docs/generator-test-coverage.md)
@@ -163,7 +171,7 @@ dependencies are centralized and solution project resolutions are recorded in lo
 files. Sample projects are non-packable.
 
 Run `./tools/Test-Package.ps1` to build both NuGet packages into
-`artifacts/packages/1.5.0`, verify their metadata/license/assets, and execute an
+`artifacts/packages/1.6.0`, verify their metadata/license/assets, and execute an
 isolated consumer using that local feed. The version comes from
 `Directory.Build.props`; the smoke consumer uses the same version through central
 package management. Each run uses a fresh cache.

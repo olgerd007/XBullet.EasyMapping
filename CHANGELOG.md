@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.6.0 — 2026-12-27
+
+- Add typed `IQueryable<TSource>` to `IQueryable<TTarget>` projection methods,
+  including extension methods, generated nested references/collections, source
+  and target paths, scalar constants, coverage, and model approvals. Inline child
+  mappings into expression trees without adding EF dependencies to the library.
+- Report EMAP012 for unsupported projection helpers and conversions. Verify
+  navigation loading, selected columns, pagination, query counts, entity
+  materialization, and cancellation through SQLite integration tests.
+- Keep null-safe navigation projections narrow by guarding missing receivers
+  around DTO construction and honoring non-nullable collection contracts. Verify
+  tracking, filtered includes, global filters, optional-reference collection paths,
+  and single/split execution of collections nested two levels deep.
+- Add opt-in `ReuseTargetCollections` for existing-target updates. Clear and refill
+  mutable `List<T>`, `IList<T>`, and `ICollection<T>` properties, including initialized
+  getter-only collections. Replace arrays and read-only collection contracts.
+- Map null collections to empty during opted-in updates, or assign null to writable
+  properties with `AllowNullCollections = true`. Preserve scalar updates, explicit
+  ignores, converters, and collection policies on nested updates. Creation mappings
+  and default update behavior are unchanged.
+- Update AutoMapper in the comparison suite to resolve two NuGet audit failures.
+  Refresh the other comparison, testing, and GitHub Actions dependencies. Validate
+  projections against EF Core SQLite 10.0.16 and check the attributes package
+  for binary compatibility with version 1.5.0.
+
 ## 1.5.0 — 2026-11-05
 
 - Add opt-in `AllowReferenceAssignment` to share identical reference member
