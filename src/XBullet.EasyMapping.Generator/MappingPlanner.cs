@@ -13,6 +13,7 @@ internal sealed class MappingPlanner
     private readonly CancellationToken _cancellationToken;
     private readonly List<MappingDiagnostic> _diagnostics = [];
     private readonly Dictionary<IMethodSymbol, HashSet<IMethodSymbol>> _dependencies = new(SymbolEqualityComparer.Default);
+    private readonly HashSet<IMethodSymbol> _projectionStack = new(SymbolEqualityComparer.Default);
 
     public MappingPlanner(Compilation compilation, INamedTypeSymbol mapper, CancellationToken cancellationToken)
     {
@@ -150,6 +151,12 @@ internal sealed class MappingPlanner
 
     private string? BuildMethod(IMethodSymbol method, IMethodSymbol[] methods, bool requireSourceCoverage, HashSet<string> explicitHelpers)
     {
+        if (ProjectionBuilder.TryQueryableElement(method.ReturnType, out _) ||
+            method.Parameters.Any(parameter => ProjectionBuilder.TryQueryableElement(parameter.Type, out _)))
+        {
+            return BuildProjectionMethod(method, methods, requireSourceCoverage, explicitHelpers);
+        }
+
         if (method.TypeParameters.Length != 0 || method.IsAbstract || method.IsVirtual || method.IsOverride ||
             method.IsAsync || method.IsExtensionMethod || method.RefKind != RefKind.None ||
             SymbolNames.AccessModifier(method.DeclaredAccessibility).Length == 0 ||
@@ -338,8 +345,13 @@ internal sealed class MappingPlanner
                 continue;
             }
 
-            if (target.SetMethod?.DeclaredAccessibility != Accessibility.Public ||
-                (targetName is not null && target.SetMethod.IsInitOnly))
+            var collectionUpdate = targetName is not null && ReadMapperFlag("ReuseTargetCollections") &&
+                ConversionBuilder.TryTargetCollection(target.Type, out _, out _);
+            var writable = target.SetMethod?.DeclaredAccessibility == Accessibility.Public &&
+                (targetName is null || !target.SetMethod.IsInitOnly);
+            var reusable = collectionUpdate && target.GetMethod?.DeclaredAccessibility == Accessibility.Public &&
+                CollectionUpdateBuilder.CanReuse(target.Type);
+            if (!writable && !reusable)
             {
                 Report(MappingDiagnostics.Target, method,
                     $"Target property '{prefix}{target.Name}' is not writable in this mapping; map it through a constructor or explicitly ignore it");
@@ -352,6 +364,15 @@ internal sealed class MappingPlanner
                 continue;
             }
 
+            if (collectionUpdate)
+            {
+                var collectionExpression = values.Build(mapping, target.Type.WithNullableAnnotation(NullableAnnotation.Annotated),
+                    prefix + target.Name, allowNullCollectionSource: true);
+                CollectionUpdateBuilder.Append(body, target, targetName!, collectionExpression, values, reusable, writable,
+                    ReadMapperFlag("AllowNullCollections"), prefix + target.Name);
+                continue;
+            }
+
             var expression = BuildValue(mapping, target.Type, prefix + target.Name, method, values);
             body.Append(targetName is null ? "" : targetName + ".").Append(SymbolNames.Identifier(target.Name))
                 .Append(" = ").Append(expression).AppendLine(targetName is null ? "," : ";");
@@ -359,11 +380,12 @@ internal sealed class MappingPlanner
     }
 
     private IMethodSymbol? SelectConstructor(IMethodSymbol method, INamedTypeSymbol target, IPropertySymbol[] source,
-        IPropertySymbol[] targetProperties, Dictionary<string, PropertyMapping> renames, HashSet<string> ignores)
+        IPropertySymbol[] targetProperties, Dictionary<string, PropertyMapping> renames, HashSet<string> ignores,
+        bool projection = false)
     {
         var viable = target.InstanceConstructors.Where(constructor => constructor.DeclaredAccessibility == Accessibility.Public &&
             constructor.Parameters.All(parameter => parameter.RefKind == RefKind.None &&
-                (parameter.IsOptional || (!ignores.Contains(parameter.Name) && FindSourceMapping(parameter.Name, source, renames) is not null))))
+                ((!projection && parameter.IsOptional) || (!ignores.Contains(parameter.Name) && FindSourceMapping(parameter.Name, source, renames) is not null))))
             .ToArray();
         var readOnlyProperties = targetProperties.Where(property => !property.IsIndexer && !ignores.Contains(property.Name) &&
             property.SetMethod?.DeclaredAccessibility != Accessibility.Public).ToArray();
@@ -558,8 +580,25 @@ internal sealed class MappingPlanner
         return segments.All(segment => segment.Length > 0) && names.Contains(segments[0]);
     }
 
-    private string BuildValue(PropertyMapping mapping, ITypeSymbol target, string member, IMethodSymbol method, MappingValueBuilder values) =>
-        mapping.NestedTarget is { } scope ? BuildNestedCreation(target, scope, member, method, values) : values.Build(mapping, target, member);
+    private string BuildValue(PropertyMapping mapping, ITypeSymbol target, string member, IMethodSymbol method, MappingValueBuilder values)
+    {
+        if (mapping.NestedTarget is { } scope)
+        {
+            return BuildNestedCreation(target, scope, member, method, values);
+        }
+
+        // Creating a missing nested target is still part of the update operation.
+        if (method.ReturnsVoid && ReadMapperFlag("ReuseTargetCollections") && ConversionBuilder.TryTargetCollection(target, out _, out _))
+        {
+            var expression = values.Build(mapping, target.WithNullableAnnotation(NullableAnnotation.Annotated), member,
+                allowNullCollectionSource: true);
+            return ReadMapperFlag("AllowNullCollections")
+                ? $"({expression})!"
+                : $"({expression} ?? {CollectionUpdateBuilder.EmptyValue(target)})";
+        }
+
+        return values.Build(mapping, target, member);
+    }
 
     private INamedTypeSymbol? NestedTargetType(ITypeSymbol type, TargetMappingScope scope, string member, IMethodSymbol method, bool update)
     {
@@ -612,7 +651,7 @@ internal sealed class MappingPlanner
         }
 
         var properties = SymbolNames.Properties(target);
-        var constructor = SelectConstructor(method, target, [], properties, scope.Mappings, scope.Ignored);
+        var constructor = SelectConstructor(method, target, [], properties, scope.Mappings, scope.Ignored, values.IsProjection);
         if (constructor is null)
         {
             return "default!";
@@ -635,7 +674,8 @@ internal sealed class MappingPlanner
             }
 
             consumed.Add(parameter.Name);
-            arguments.Add(SymbolNames.Identifier(parameter.Name) + ": " + BuildValue(mapping, parameter.Type, member + "." + parameter.Name, method, values));
+            arguments.Add((values.IsProjection ? "" : SymbolNames.Identifier(parameter.Name) + ": ") +
+                BuildValue(mapping, parameter.Type, member + "." + parameter.Name, method, values));
         }
 
         var body = new StringBuilder("new ").Append(SymbolNames.Type(target)).AppendLine("(")
@@ -702,6 +742,186 @@ internal sealed class MappingPlanner
         var property = source.FirstOrDefault(property => property.Name == targetName) ??
             source.FirstOrDefault(property => string.Equals(property.Name, targetName, StringComparison.OrdinalIgnoreCase));
         return property is null ? null : new PropertyMapping(new SourcePropertyPath(property));
+    }
+
+    private string? BuildProjectionMethod(IMethodSymbol method, IMethodSymbol[] methods, bool requireSourceCoverage,
+        HashSet<string> explicitHelpers)
+    {
+        if (method.Parameters.Length != 1 || method.TypeParameters.Length != 0 || method.IsAsync ||
+            method.IsAbstract || method.IsVirtual || method.IsOverride || method.RefKind != RefKind.None ||
+            SymbolNames.AccessModifier(method.DeclaredAccessibility).Length == 0 ||
+            method.Parameters.Any(parameter => parameter.RefKind != RefKind.None || parameter.IsOptional || parameter.IsParams) ||
+            !ProjectionBuilder.TryQueryableElement(method.Parameters[0].Type, out var source) ||
+            !ProjectionBuilder.TryQueryableElement(method.ReturnType, out var target) ||
+            SymbolNames.IsNullable(method.Parameters[0].Type) || SymbolNames.IsNullable(method.ReturnType) ||
+            SymbolNames.IsNullable(source) || SymbolNames.IsNullable(target))
+        {
+            Report(MappingDiagnostics.Signature, method,
+                "Query projections require one non-nullable IQueryable<TSource> parameter and a non-nullable IQueryable<TTarget> return type; nullable elements, generics, async, ref/out, and updates are unsupported");
+            return null;
+        }
+
+        var names = new ConversionBuilder(_compilation, method, methods, explicitHelpers,
+            (descriptor, arguments) => Report(descriptor, method, arguments));
+        var item = names.NewName();
+        var expression = BuildProjectionObject(method, source, target, item, methods, requireSourceCoverage, explicitHelpers, names);
+        var parameter = SymbolNames.Identifier(method.Parameters[0].Name);
+        var body = new StringBuilder(SymbolNames.AccessModifier(method.DeclaredAccessibility))
+            .Append(method.IsStatic ? " static" : "").Append(" partial ").Append(SymbolNames.Type(method.ReturnType))
+            .Append(' ').Append(SymbolNames.Identifier(method.Name)).Append('(')
+            .Append(method.IsExtensionMethod ? "this " : "").Append(SymbolNames.Type(method.Parameters[0].Type))
+            .Append(' ').Append(parameter).AppendLine(") {");
+        Guard(body, parameter, method.Parameters[0].Name);
+        body.Append("return global::System.Linq.Queryable.Select(").Append(parameter).Append(", ")
+            .Append(item).Append(" => ").Append(expression).AppendLine(");").AppendLine("}");
+        return body.ToString();
+    }
+
+    private IMethodSymbol? ProjectionConfiguration(IMethodSymbol method, ITypeSymbol source, ITypeSymbol target, IMethodSymbol[] methods)
+    {
+        if (!ProjectionBuilder.TryQueryableElement(method.ReturnType, out _))
+        {
+            return method;
+        }
+
+        if (!method.GetAttributes().Any(attribute => attribute.AttributeClass?.ContainingNamespace.ToDisplayString() == "XBullet.EasyMapping"))
+        {
+            var candidates = methods.Where(candidate => candidate.Parameters.Length == 1 && !candidate.ReturnsVoid &&
+                candidate.IsPartialDefinition && candidate.PartialImplementationPart is null && candidate.TypeParameters.Length == 0 &&
+                SymbolEqualityComparer.Default.Equals(SymbolNames.NonNullable(candidate.Parameters[0].Type), SymbolNames.NonNullable(source)) &&
+                SymbolEqualityComparer.Default.Equals(SymbolNames.NonNullable(candidate.ReturnType), SymbolNames.NonNullable(target))).ToArray();
+            if (candidates.Length > 1)
+            {
+                Report(MappingDiagnostics.Projection, method,
+                    "Query projection configuration is ambiguous; configure the query method explicitly or keep one object mapping for this type pair");
+                return null;
+            }
+
+            if (candidates.Length == 1)
+            {
+                return candidates[0];
+            }
+        }
+
+        return method;
+    }
+
+    private string BuildProjectionObject(IMethodSymbol method, ITypeSymbol sourceSymbol, ITypeSymbol targetSymbol,
+        string sourceName, IMethodSymbol[] methods, bool requireSourceCoverage, HashSet<string> explicitHelpers, ConversionBuilder names)
+    {
+        _cancellationToken.ThrowIfCancellationRequested();
+        var configuration = ProjectionConfiguration(method, sourceSymbol, targetSymbol, methods);
+        if (configuration is null)
+        {
+            return "default!";
+        }
+
+        method = configuration;
+        if (!_projectionStack.Add(method))
+        {
+            Report(MappingDiagnostics.Cycle, method, method.Name);
+            return "default!";
+        }
+
+        try
+        {
+            if (SymbolNames.NonNullable(sourceSymbol) is not INamedTypeSymbol source ||
+                SymbolNames.NonNullable(targetSymbol) is not INamedTypeSymbol target ||
+                source.TypeKind is not (TypeKind.Class or TypeKind.Struct) || target.TypeKind is not (TypeKind.Class or TypeKind.Struct) ||
+                source.SpecialType != SpecialType.None || target.SpecialType != SpecialType.None ||
+                source.IsRefLikeType || target.IsRefLikeType || target.IsAbstract ||
+                ConversionBuilder.TryElement(source, out _) || ConversionBuilder.TryElement(target, out _))
+            {
+                Report(MappingDiagnostics.Signature, method, "Query projection elements require DTO roots with a concrete target");
+                return "default!";
+            }
+
+            var sourceProperties = SymbolNames.Properties(source).Where(property => !property.IsIndexer &&
+                property.GetMethod?.DeclaredAccessibility == Accessibility.Public).ToArray();
+            var targetProperties = SymbolNames.Properties(target);
+            if (requireSourceCoverage && (SymbolNames.Properties(source).Any(property => property.IsIndexer) ||
+                HasPublicSourceFields(source)))
+            {
+                Report(MappingDiagnostics.Target, method, "Public source fields and indexers are unsupported with strict source coverage");
+            }
+
+            if (sourceProperties.GroupBy(property => property.Name, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1) ||
+                targetProperties.GroupBy(property => property.Name, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
+            {
+                Report(MappingDiagnostics.Configuration, method, "DTO property names must be unique when compared without case");
+            }
+
+            var mappings = new Dictionary<string, PropertyMapping>(StringComparer.OrdinalIgnoreCase);
+            var ignores = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            ReadConfiguration(method, sourceProperties, target, targetProperties, mappings, ignores);
+            var scope = TargetMappingScope.Create(mappings, ignores,
+                (descriptor, arguments) => Report(descriptor, method, arguments), _cancellationToken);
+            var coverage = new SourceCoverageValidator(sourceProperties.Select(property => property.Name).ToArray(), method,
+                requireSourceCoverage, (descriptor, arguments) => Report(descriptor, method, arguments));
+            var projection = new ProjectionBuilder(_compilation, method, methods, explicitHelpers,
+                ReadMapperFlag("NullSafeMemberMapping"), names.NewName,
+                (nested, input) =>
+                {
+                    var nestedSource = ProjectionBuilder.TryQueryableElement(nested.Parameters[0].Type, out var sourceElement)
+                        ? sourceElement : nested.Parameters[0].Type;
+                    var nestedTarget = ProjectionBuilder.TryQueryableElement(nested.ReturnType, out var targetElement)
+                        ? targetElement : nested.ReturnType;
+                    return BuildProjectionObject(nested, nestedSource, nestedTarget, input, methods,
+                        requireSourceCoverage, explicitHelpers, names);
+                }, (descriptor, arguments) => Report(descriptor, method, arguments));
+            var values = new MappingValueBuilder(_compilation, names, coverage, sourceName, source,
+                method.Name, (descriptor, arguments) => Report(descriptor, method, arguments), projection);
+            var constructor = SelectConstructor(method, target, sourceProperties, targetProperties, scope.Mappings, scope.Ignored, projection: true);
+            if (constructor is null)
+            {
+                return "default!";
+            }
+
+            var used = new HashSet<string>(targetProperties.Select(property => property.Name), StringComparer.OrdinalIgnoreCase);
+            used.UnionWith(constructor.Parameters.Select(parameter => parameter.Name));
+            foreach (var name in scope.Mappings.Keys.Concat(scope.Ignored).Where(name => !used.Contains(name)))
+            {
+                Report(MappingDiagnostics.Configuration, method, $"Configured target '{name}' is not used by the selected constructor or properties");
+            }
+
+            var arguments = new List<string>();
+            var consumed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var parameter in constructor.Parameters)
+            {
+                var mapping = FindSourceMapping(parameter.Name, sourceProperties, scope.Mappings);
+                if (mapping is not null && !scope.Ignored.Contains(parameter.Name))
+                {
+                    consumed.Add(parameter.Name);
+                    arguments.Add(BuildValue(mapping, parameter.Type, parameter.Name, method, values));
+                }
+            }
+
+            var body = new StringBuilder("new ").Append(SymbolNames.Type(target)).AppendLine("(")
+                .AppendLine(string.Join(",\n", arguments)).AppendLine(") {");
+            var setsRequired = constructor.GetAttributes().Any(attribute =>
+                attribute.AttributeClass?.ToDisplayString() == "System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute");
+            BuildProperties(body, method, sourceProperties, targetProperties, scope.Mappings, scope.Ignored,
+                values, null, consumed, setsRequired);
+            coverage.Validate();
+            return body.Append('}').ToString();
+        }
+        finally
+        {
+            _projectionStack.Remove(method);
+        }
+    }
+
+    private static bool HasPublicSourceFields(INamedTypeSymbol source)
+    {
+        for (var current = source; current is not null; current = current.BaseType)
+        {
+            if (current.GetMembers().OfType<IFieldSymbol>().Any(field => !field.IsStatic && field.DeclaredAccessibility == Accessibility.Public))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private bool HasCycle(IMethodSymbol method, HashSet<IMethodSymbol> visiting, HashSet<IMethodSymbol> visited)

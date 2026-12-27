@@ -15,6 +15,7 @@ internal static class MappingDiagnostics
     public static readonly DiagnosticDescriptor Target = Create("EMAP009", "Unsupported mapping target", "{0}");
     public static readonly DiagnosticDescriptor UnmappedSource = Create("EMAP010", "Unmapped source property", "Source property '{0}' in mapping '{1}' is neither mapped nor ignored; map it or use MapIgnoreSource");
     public static readonly DiagnosticDescriptor ModelApproval = Create("EMAP011", "Model approval required", "{0}");
+    public static readonly DiagnosticDescriptor Projection = Create("EMAP012", "Unsupported query projection", "{0}");
 
     private static DiagnosticDescriptor Create(string id, string title, string message) =>
         new(id, title, message, "Mapping", DiagnosticSeverity.Error, isEnabledByDefault: true);

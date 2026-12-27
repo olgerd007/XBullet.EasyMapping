@@ -43,12 +43,12 @@ internal sealed class ModelShapeBuilder
 
             foreach (var parameter in method.Parameters)
             {
-                builder.Visit(parameter.Type, forceModel: true);
+                builder.Visit(ProjectionBuilder.TryQueryableElement(parameter.Type, out var source) ? source : parameter.Type, forceModel: true);
             }
 
             if (!method.ReturnsVoid)
             {
-                builder.Visit(method.ReturnType, forceModel: true);
+                builder.Visit(ProjectionBuilder.TryQueryableElement(method.ReturnType, out var target) ? target : method.ReturnType, forceModel: true);
             }
         }
 

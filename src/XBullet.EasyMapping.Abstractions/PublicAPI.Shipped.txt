@@ -24,6 +24,8 @@ XBullet.EasyMapping.MapPropertyAttribute.Target.get -> string!
 XBullet.EasyMapping.MapPropertyAttribute.Use.get -> string?
 XBullet.EasyMapping.MapPropertyAttribute.Use.set -> void
 XBullet.EasyMapping.MapperAttribute
+XBullet.EasyMapping.MapperAttribute.AllowNullCollections.get -> bool
+XBullet.EasyMapping.MapperAttribute.AllowNullCollections.set -> void
 XBullet.EasyMapping.MapperAttribute.AllowReferenceAssignment.get -> bool
 XBullet.EasyMapping.MapperAttribute.AllowReferenceAssignment.set -> void
 XBullet.EasyMapping.MapperAttribute.Coverage.get -> XBullet.EasyMapping.MappingCoverage
@@ -33,6 +35,8 @@ XBullet.EasyMapping.MapperAttribute.NullSafeMemberMapping.get -> bool
 XBullet.EasyMapping.MapperAttribute.NullSafeMemberMapping.set -> void
 XBullet.EasyMapping.MapperAttribute.RequireModelApproval.get -> bool
 XBullet.EasyMapping.MapperAttribute.RequireModelApproval.set -> void
+XBullet.EasyMapping.MapperAttribute.ReuseTargetCollections.get -> bool
+XBullet.EasyMapping.MapperAttribute.ReuseTargetCollections.set -> void
 XBullet.EasyMapping.MappingCoverage
 XBullet.EasyMapping.MappingCoverage.Both = 1 -> XBullet.EasyMapping.MappingCoverage
 XBullet.EasyMapping.MappingCoverage.Target = 0 -> XBullet.EasyMapping.MappingCoverage

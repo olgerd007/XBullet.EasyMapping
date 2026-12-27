@@ -16,16 +16,22 @@ public sealed class AttributeContractTests
         Assert.False(attribute.RequireModelApproval);
         Assert.False(attribute.AllowReferenceAssignment);
         Assert.False(attribute.NullSafeMemberMapping);
+        Assert.False(attribute.ReuseTargetCollections);
+        Assert.False(attribute.AllowNullCollections);
 
         attribute.Coverage = MappingCoverage.Both;
         attribute.RequireModelApproval = true;
         attribute.AllowReferenceAssignment = true;
         attribute.NullSafeMemberMapping = true;
+        attribute.ReuseTargetCollections = true;
+        attribute.AllowNullCollections = true;
 
         Assert.Equal(MappingCoverage.Both, attribute.Coverage);
         Assert.True(attribute.RequireModelApproval);
         Assert.True(attribute.AllowReferenceAssignment);
         Assert.True(attribute.NullSafeMemberMapping);
+        Assert.True(attribute.ReuseTargetCollections);
+        Assert.True(attribute.AllowNullCollections);
     }
 
     [Fact]

@@ -15,6 +15,7 @@
     <Project Path="samples/MappingComparison.Mapperly/MappingComparison.Mapperly.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/XBullet.EasyMapping.Projection.Tests/XBullet.EasyMapping.Projection.Tests.csproj" />
     <Project Path="tests/MappingComparison.Tests/MappingComparison.Tests.csproj" />
     <Project Path="tests/XBullet.EasyMapping.Generator.Tests/XBullet.EasyMapping.Generator.Tests.csproj" />
   </Folder>

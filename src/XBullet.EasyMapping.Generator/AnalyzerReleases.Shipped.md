@@ -1,5 +1,13 @@
 ; Shipped analyzer releases
 
+## Release 1.6.0
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+EMAP012 | Mapping | Error | Unsupported query projection
+
 ## Release 1.1.0
 
 ### New Rules

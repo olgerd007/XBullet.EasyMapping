@@ -32,8 +32,8 @@
       },
       "Facet.Attributes": {
         "type": "Transitive",
-        "resolved": "6.6.15",
-        "contentHash": "Q7n16O1ylE/U09uDMNgXjyClhMFBq8tj3bJwLdnSTf0gra9hoO+s/iXv5gVy7UFpm8/O4gd5vBS2s1/Q36164g=="
+        "resolved": "6.8.0",
+        "contentHash": "uXslWyHH2FRhI0IrYofly5wXcJY0GR2PKZjRYgkCR7xqcrEHZkIFkAjGA3OqDkv4IUL768rUrkK45X8udNAm3Q=="
       },
       "Gee.External.Capstone": {
         "type": "Transitive",
@@ -198,8 +198,8 @@
       "mappingcomparison.automapper": {
         "type": "Project",
         "dependencies": {
-          "AutoMapper": "[16.2.0, )",
-          "MappingComparison.Contracts": "[1.1.1, )"
+          "AutoMapper": "[17.0.0, )",
+          "MappingComparison.Contracts": "[1.6.0, )"
         }
       },
       "mappingcomparison.contracts": {
@@ -208,27 +208,27 @@
       "mappingcomparison.easymapping": {
         "type": "Project",
         "dependencies": {
-          "MappingComparison.Contracts": "[1.1.1, )",
-          "XBullet.EasyMapping.Abstractions": "[1.1.1, )"
+          "MappingComparison.Contracts": "[1.6.0, )",
+          "XBullet.EasyMapping.Abstractions": "[1.6.0, )"
         }
       },
       "mappingcomparison.facet": {
         "type": "Project",
         "dependencies": {
-          "Facet": "[6.6.15, )",
-          "MappingComparison.Contracts": "[1.1.1, )"
+          "Facet": "[6.8.0, )",
+          "MappingComparison.Contracts": "[1.6.0, )"
         }
       },
       "mappingcomparison.manual": {
         "type": "Project",
         "dependencies": {
-          "MappingComparison.Contracts": "[1.1.1, )"
+          "MappingComparison.Contracts": "[1.6.0, )"
         }
       },
       "mappingcomparison.mapperly": {
         "type": "Project",
         "dependencies": {
-          "MappingComparison.Contracts": "[1.1.1, )"
+          "MappingComparison.Contracts": "[1.6.0, )"
         }
       },
       "xbullet.easymapping.abstractions": {
@@ -236,9 +236,9 @@
       },
       "AutoMapper": {
         "type": "CentralTransitive",
-        "requested": "[16.2.0, )",
-        "resolved": "16.2.0",
-        "contentHash": "PE8HgPc5BZJnAFwjvDTE72gWL6YrYib+V7+vxtLXDYz0CH/fFgbVcwLUC9UHk5ALwspZ6Vbmoo6PHvseIk/0ZA==",
+        "requested": "[17.0.0, )",
+        "resolved": "17.0.0",
+        "contentHash": "SQaIR+EKMkvyPqO1siHJXk286tjSSVSpZavFYxhMV4eq9DAL8sXMjNwqEZcu+C1R52aucNEnPkphhtGpGqoTVA==",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "10.0.0",
           "Microsoft.Extensions.Options": "10.0.0",
@@ -247,11 +247,11 @@
       },
       "Facet": {
         "type": "CentralTransitive",
-        "requested": "[6.6.15, )",
-        "resolved": "6.6.15",
-        "contentHash": "4AbipW5TJtvlyV1CjCup/UQYNxbD/DGpQ6Ew62z7q2KjJIZyHVxZuyNpLgaVEwfeUXyOwHIX8Z9kA1tp2xg+AA==",
+        "requested": "[6.8.0, )",
+        "resolved": "6.8.0",
+        "contentHash": "qll37x3ZaJxpWVA52DiOrypE//BUyq6I7HZCgm76Ryxx1+bmu/11ZCmyOL1pecnH2gkWFDkvKo7//qvbQWMrDA==",
         "dependencies": {
-          "Facet.Attributes": "6.6.15"
+          "Facet.Attributes": "6.8.0"
         }
       },
       "Microsoft.CodeAnalysis.CSharp": {

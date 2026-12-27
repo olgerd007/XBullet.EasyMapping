@@ -15,6 +15,8 @@ internal sealed class SourcePropertyPath
 
     public string RootName => _properties[0].Name;
 
+    public ITypeSymbol ValueType => _properties[_properties.Length - 1].Type;
+
     public static SourcePropertyPath? Resolve(IPropertySymbol[] source, string path,
         CancellationToken cancellationToken, out string error)
     {
@@ -84,7 +86,7 @@ internal sealed class SourcePropertyPath
 
     public ITypeSymbol GetResultType(Compilation compilation, bool nullSafeMemberMapping = false)
     {
-        var type = _properties[_properties.Length - 1].Type;
+        var type = ValueType;
         if (SymbolNames.IsNullable(type) || !_properties.Take(_properties.Length - 1)
             .Any(property => CanBeNullReceiver(property.Type, nullSafeMemberMapping)))
         {
@@ -106,6 +108,29 @@ internal sealed class SourcePropertyPath
         }
 
         return expression.ToString();
+    }
+
+    public string ProjectionAccess(string sourceName, bool nullSafeMemberMapping, out string? missingReceiver)
+    {
+        var expression = sourceName;
+        var checks = new List<string>();
+        for (var index = 0; index < _properties.Length; index++)
+        {
+            if (index > 0)
+            {
+                var receiver = _properties[index - 1].Type;
+                if (CanBeNullReceiver(receiver, nullSafeMemberMapping))
+                {
+                    checks.Add(ProjectionBuilder.NullCheck(receiver, expression));
+                    expression += receiver.IsValueType ? ".Value" : "!";
+                }
+            }
+
+            expression += "." + SymbolNames.Identifier(_properties[index].Name);
+        }
+
+        missingReceiver = checks.Count == 0 ? null : string.Join(" || ", checks);
+        return expression;
     }
 
     // Legacy reference types have no nullability contract, so traversing them must
